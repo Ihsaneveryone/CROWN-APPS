@@ -104,19 +104,11 @@ export default function BranchPage() {
         console.error('Cache read error:', e);
       }
 
-      // ⚡ ULTRA FAST LOAD: Load dari server dengan timeout minimal
+      // Refresh the branch list when the cached list does not contain this branch.
       try {
         console.log('🔄 Loading branches from server...');
 
-        // ⚡ ULTRA FAST: Hanya tunggu 800ms untuk server response
-        const timeoutPromise = new Promise<Branch[]>((_, reject) =>
-          setTimeout(() => reject(new Error('Timeout')), 800)
-        );
-
-        const branches = await Promise.race([
-          api.getBranches(),
-          timeoutPromise
-        ]);
+        const branches = await api.getBranches(true);
 
         const foundBranch = branches.find(b => b.id === branchId);
 

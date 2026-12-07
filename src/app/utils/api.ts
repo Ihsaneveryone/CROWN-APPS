@@ -259,18 +259,22 @@ export const api = {
   },
 
   // ============= BRANCHES =============
-  async getBranches(): Promise<Branch[]> {
+  async getBranches(forceRefresh = false): Promise<Branch[]> {
     const cacheKey = 'branches';
 
     // Check cache first
-    const cached = getFromCache(cacheKey);
-    if (cached) return cached;
+    if (!forceRefresh) {
+      const cached = getFromCache(cacheKey);
+      if (cached) return cached;
+    }
 
     // Check localStorage
-    const localCached = getLocalStorageCache(cacheKey);
-    if (localCached) {
-      saveToCache(cacheKey, localCached);
-      return localCached;
+    if (!forceRefresh) {
+      const localCached = getLocalStorageCache(cacheKey);
+      if (localCached) {
+        saveToCache(cacheKey, localCached);
+        return localCached;
+      }
     }
 
     // Fetch from Google Sheets
