@@ -1,5 +1,7 @@
 packages:
   - '.'
+overrides:
+  vite: 6.3.5
 allowBuilds:
   '@tailwindcss/oxide': set this to true or false
   core-js: set this to true or false
