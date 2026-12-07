@@ -506,12 +506,17 @@ export default function StaffDashboard({ user, branch, onLogout, onBack }: Staff
             score = Math.min(value * 10, indicator.weight);
             percentage = (score / indicator.weight) * 100;
           }
+        } else if (branch.id === 'A321' && indicator.id === 'sales' && indicator.targetValue) {
+          percentage = Math.min((value / indicator.targetValue) * 100, 125);
+          score = Math.min((value / indicator.targetValue) * 40, 50);
         } else if (indicator.targetValue) {
           percentage = Math.min((value / indicator.targetValue) * 100, 100);
         }
 
-        if (!indicator.isSpecial || indicator.id !== 'proteksi') {
-          score = (percentage / 100) * indicator.weight;
+        if (branch.id !== 'A321' || indicator.id !== 'sales') {
+          if (!indicator.isSpecial || indicator.id !== 'proteksi') {
+            score = (percentage / 100) * indicator.weight;
+          }
         }
       }
 
@@ -573,7 +578,7 @@ export default function StaffDashboard({ user, branch, onLogout, onBack }: Staff
       total: Math.round(totalScore * 10) / 10,
       details: scoreDetails
     };
-  }, [data, indicators]); // Re-calculate hanya saat data atau indicators berubah
+  }, [data, indicators, branch.id]); // Re-calculate hanya saat data, indicators, atau cabang berubah
 
   const totalScore = scoreResult.total;
   const minSubmitScore = settings?.minSubmitScore || 80;
@@ -655,21 +660,9 @@ export default function StaffDashboard({ user, branch, onLogout, onBack }: Staff
       const submissionData = await Promise.all(
         Object.values(data).map(async (indicatorData) => {
           try {
-            // Guard: indicatorData itself bisa undefined/null
-            if (!indicatorData || typeof indicatorData !== 'object') {
-              return indicatorData;
-            }
-
-            // Guard: photos harus array dan non-empty
-            const photos = Array.isArray(indicatorData.photos) ? indicatorData.photos : [];
-            if (photos.length > 0) {
+            if (indicatorData.photos && indicatorData.photos.length > 0) {
               const photoDataUrls = await Promise.all(
-                photos.map(async (photoItem) => {
-                  // Skip null/undefined entries
-                  if (photoItem == null) {
-                    return '';
-                  }
-
+                indicatorData.photos.map(async (photoItem) => {
                   // If already a string, return as is
                   if (typeof photoItem === 'string') {
                     return photoItem;
@@ -697,7 +690,7 @@ export default function StaffDashboard({ user, branch, onLogout, onBack }: Staff
               );
               return {
                 ...indicatorData,
-                photos: photoDataUrls.filter(url => typeof url === 'string' && url.length > 0)
+                photos: photoDataUrls.filter(url => url.length > 0)
               };
             }
             return indicatorData;
@@ -2076,17 +2069,9 @@ export default function StaffDashboard({ user, branch, onLogout, onBack }: Staff
                   <label htmlFor="adminNik" className="text-sm font-medium">NIK Admin</label>
                   <Input
                     id="adminNik"
-                    name="x-admin-verify-nik"
                     placeholder="Masukkan NIK Admin"
                     value={notesAdminNik}
                     onChange={(e) => setNotesAdminNik(e.target.value)}
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    data-lpignore="true"
-                    data-1p-ignore="true"
-                    data-form-type="other"
                   />
                 </div>
 
@@ -2094,19 +2079,10 @@ export default function StaffDashboard({ user, branch, onLogout, onBack }: Staff
                   <label htmlFor="adminNama" className="text-sm font-medium">Nama Admin</label>
                   <Input
                     id="adminNama"
-                    name="x-admin-verify-nama"
-                    type="text"
+                    type="password"
                     placeholder="Masukkan Nama Admin"
                     value={notesAdminNama}
                     onChange={(e) => setNotesAdminNama(e.target.value)}
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    data-lpignore="true"
-                    data-1p-ignore="true"
-                    data-form-type="other"
-                    style={{ WebkitTextSecurity: 'disc', textSecurity: 'disc' } as React.CSSProperties}
                   />
                 </div>
               </div>

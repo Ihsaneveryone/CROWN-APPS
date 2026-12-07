@@ -501,20 +501,6 @@ export default function AdminHistory({ branch }: AdminHistoryProps) {
     toast.loading('Sedang membuat file Excel dengan foto...');
 
     try {
-      // 🔍 DEBUG: Log photos data
-      console.log('🔍 EXCEL EXPORT DEBUG - Total submissions:', allData.length);
-      allData.forEach((sub, idx) => {
-        const topPhotos = (sub as any).photos;
-        const dataPhotos = sub.data.filter(d => d.photos && d.photos.length > 0);
-        if (topPhotos || dataPhotos.length > 0) {
-          console.log(`📸 Submission ${idx + 1}:`, {
-            id: sub.id,
-            topPhotos: topPhotos,
-            dataPhotos: dataPhotos.map(d => ({ id: d.id, count: d.photos?.length }))
-          });
-        }
-      });
-
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet('Riwayat Submission');
 

@@ -19,6 +19,8 @@ import { Branch, Indicator, Submission, BranchSettings, BranchAdmin, AppSettings
 import {
   readSheetAsObjects,
   appendToSheet,
+  updateRowById,
+  deleteRowById,
   SHEETS,
   objectToRow,
   isConfigured,
@@ -53,7 +55,7 @@ async function getBranchSpreadsheetId(branchId: string): Promise<string> {
 }
 
 // 🔧 GOOGLE APPS SCRIPT WEB APP URL (untuk WRITE operations)
-// Photo upload fix v3.0 - WITH DRIVE PERMISSIONS - Deployed 2026-05-29 09:28
+// Re-enabled after fixing deployment settings ("Siapa saja")
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz6TLlS_qcCdjWA0VugP9qE5lGsVm5E8euqz5dTBk-X0zyYgaXpZKSrIuX7DXEUjhzdNw/exec';
 
 // IN-MEMORY CACHE untuk performance
@@ -313,7 +315,6 @@ export const api = {
     adminName: string;
     spreadsheetUrl: string;
     appsScriptUrl?: string;
-    gdriveFolderId?: string; // ✅ Google Drive folder ID
     displayName?: string;
   }): Promise<{ success: boolean; error?: string; branch?: Branch }> {
     const sid = parseSpreadsheetUrl(input.spreadsheetUrl);
@@ -333,8 +334,7 @@ export const api = {
       adminName: input.adminName,
       createdAt: new Date().toISOString(),
       spreadsheetId: sid,
-      appsScriptUrl: input.appsScriptUrl,
-      gdriveFolderId: input.gdriveFolderId // ✅ Save Drive folder ID
+      appsScriptUrl: input.appsScriptUrl
     };
 
     if (!APPS_SCRIPT_URL) {
@@ -424,7 +424,7 @@ export const api = {
         console.log('  - targetValue type:', typeof salesRaw.targetValue);
       }
 
-      const indicators = filtered.map((ind: any, index: number) => ({
+      const indicators = filtered.map((ind: any) => ({
         id: ind.id,
         name: ind.name,
         type: ind.type,
@@ -432,10 +432,8 @@ export const api = {
         targetPhotos: ind.targetPhotos ? parseInt(ind.targetPhotos) : undefined,
         weight: parseFloat(ind.weight),
         icon: ind.icon,
-        placeholder: ind.placeholder,
-        order: index,
         createdAt: ind.createdAt,
-        role: ind.role
+        role: ind.role // ✅ TAMBAHAN: Include role dari spreadsheet
       }));
 
       // Log parsed Sales indicator
@@ -729,16 +727,6 @@ export const api = {
         // Parse foto dari kolom Q — Drive URLs per indikator
         const parsedPhotos = parseSubmissionPhotos(sub.photos);
 
-        // 🔍 DEBUG: Log photo parsing
-        if (sub.photos && sub.photos !== '-' && sub.photos !== '') {
-          console.log('🔍 PHOTO PARSE DEBUG:', {
-            id: sub.id,
-            rawPhotos: sub.photos,
-            parsedPhotos: parsedPhotos,
-            parsedKeys: Object.keys(parsedPhotos)
-          });
-        }
-
         let indicatorData: any[];
         if (hasNewFormat) {
           // Format baru: satu kolom per indikator, support ALL roles
@@ -800,21 +788,14 @@ export const api = {
 
       // Sort
       if (sortField && sortDirection) {
-        const getSortValue = (s: any) => {
-          switch (sortField) {
-            case 'nik': return s.user?.nik ?? '';
-            case 'nama': return s.user?.nama ?? '';
-            case 'score': return s.totalScore ?? 0;
-            case 'date': return new Date(s.createdAt).getTime();
-            default: return s[sortField];
-          }
-        };
         submissions.sort((a: any, b: any) => {
-          const aVal = getSortValue(a);
-          const bVal = getSortValue(b);
-          if (aVal === bVal) return 0;
-          const cmp = aVal > bVal ? 1 : -1;
-          return sortDirection === 'asc' ? cmp : -cmp;
+          const aVal = a[sortField];
+          const bVal = b[sortField];
+          if (sortDirection === 'asc') {
+            return aVal > bVal ? 1 : -1;
+          } else {
+            return aVal < bVal ? 1 : -1;
+          }
         });
       } else {
         // Default: sort by createdAt DESC
@@ -857,9 +838,26 @@ export const api = {
     try {
       console.log(`📝 Adding submission for branch ${branchId}...`);
 
-      // ✅ GOOGLE DRIVE MODE: Upload full-size ke Drive (tidak perlu thumbnail)
-      let photosData: any = {};    // full-size base64 → Apps Script upload ke Drive
+      // Process photos: pisahkan foto dari data indikator
+      let photosData: any = {};    // full-size → Drive upload
+      let photosThumbs: any = {};  // 64px thumbnail → langsung di-embed ke cell Sheets
       let cleanData: any = submission.data;
+
+      // 40x40 JPEG quality 0.2 → ~1-2KB base64 per foto, aman untuk cell limit Sheets (50k char)
+      const makeThumb = async (photo: File | Blob): Promise<string> => {
+        return new Promise((resolve) => {
+          const img = new Image();
+          const canvas = document.createElement('canvas');
+          img.onload = () => {
+            canvas.width = 40; canvas.height = 40;
+            const ctx = canvas.getContext('2d');
+            if (ctx) ctx.drawImage(img, 0, 0, 40, 40);
+            resolve(canvas.toDataURL('image/jpeg', 0.2));
+          };
+          img.onerror = () => resolve('');
+          img.src = URL.createObjectURL(photo as File);
+        });
+      };
 
       if (submission.data) {
         if (Array.isArray(submission.data)) {
@@ -869,16 +867,20 @@ export const api = {
             cleanData.push(rest);
             if (photos && Array.isArray(photos) && photos.length > 0) {
               const base64Photos: string[] = [];
+              const thumbPhotos: string[] = [];
               for (const photo of photos) {
                 if (photo instanceof File || photo instanceof Blob) {
-                  // Compress to 800x800 @ 70% quality (~50-100KB)
                   const base64 = await compressImage(photo as File, 800, 0.7);
                   base64Photos.push(base64);
+                  const thumb = await makeThumb(photo as File);
+                  if (thumb) thumbPhotos.push(thumb);
                 } else if (typeof photo === 'string') {
                   base64Photos.push(photo);
+                  thumbPhotos.push(photo);
                 }
               }
               if (base64Photos.length > 0) photosData[item.id] = base64Photos;
+              if (thumbPhotos.length > 0) photosThumbs[item.id] = thumbPhotos;
             }
           }
         } else {
@@ -887,16 +889,20 @@ export const api = {
             const data = value as any;
             if (data?.photos && Array.isArray(data.photos)) {
               const base64Photos: string[] = [];
+              const thumbPhotos: string[] = [];
               for (const photo of data.photos) {
                 if (photo instanceof File || photo instanceof Blob) {
-                  // Compress to 800x800 @ 70% quality (~50-100KB)
                   const base64 = await compressImage(photo as File, 800, 0.7);
                   base64Photos.push(base64);
+                  const thumb = await makeThumb(photo as File);
+                  if (thumb) thumbPhotos.push(thumb);
                 } else if (typeof photo === 'string') {
                   base64Photos.push(photo);
+                  thumbPhotos.push(photo);
                 }
               }
               if (base64Photos.length > 0) photosData[indicatorId] = base64Photos;
+              if (thumbPhotos.length > 0) photosThumbs[indicatorId] = thumbPhotos;
               cleanData[indicatorId] = { ...data, photos: [] };
             } else {
               cleanData[indicatorId] = data;
@@ -917,14 +923,6 @@ export const api = {
 
           // Prepare payload — data tanpa foto (foto terpisah di photosData)
           const branchSpreadsheetId = await getBranchSpreadsheetId(branchId);
-
-          // ✅ Get Google Drive folder ID from branch data
-          const branches = await this.getBranches();
-          const branch = branches.find(b => b.id === branchId);
-          const gdriveFolderId = branch?.gdriveFolderId || '';
-
-          console.log('📁 Google Drive folder ID:', gdriveFolderId || 'NOT CONFIGURED');
-
           const payload = {
             action: 'addSubmission',
             spreadsheetId: branchSpreadsheetId,
@@ -936,39 +934,22 @@ export const api = {
               createdAt: submission.createdAt,
               totalScore: submission.totalScore || 0,
               data: cleanData,
-              photos: photosData,             // ✅ Full-size base64 → Apps Script upload ke Drive
-              gdriveFolderId: gdriveFolderId, // ✅ Drive folder ID untuk upload
+              photos: photosData,       // full-size → Apps Script upload ke Drive
+              photosThumbs: photosThumbs, // 64px thumbnail → fallback jika Drive tidak dikonfigurasi
               notes: submission.notes
             }
           };
 
-          // 🔍 DEBUG: Log FULL payload untuk cek user.role & photos
+          // 🔍 DEBUG: Log FULL payload untuk cek user.role
           console.log('');
           console.log('🚀 ===== SENDING TO APPS SCRIPT =====');
           console.log('📦 Payload action:', payload.action);
           console.log('👤 User object:', payload.data.user);
           console.log('🎭 User role:', payload.data.user?.role);
-          console.log('📊 Data indicators:', payload.data.data);
+          console.log('📊 Data:', payload.data.data);
           console.log('📅 Date:', payload.data.date);
           console.log('🕐 CreatedAt:', payload.data.createdAt);
           console.log('💯 TotalScore:', payload.data.totalScore);
-          console.log('');
-          console.log('📸 ===== PHOTOS DEBUG (GOOGLE DRIVE MODE) =====');
-          console.log('📁 Drive Folder ID:', gdriveFolderId || '❌ NOT CONFIGURED!');
-          console.log('📷 Photos to upload:', Object.keys(photosData).length, 'indicators');
-
-          if (Object.keys(photosData).length > 0) {
-            console.log('✅ Photos ready for upload:');
-            Object.keys(photosData).forEach(indicatorId => {
-              const photoCount = photosData[indicatorId].length;
-              const firstPhotoSize = photosData[indicatorId][0]?.length || 0;
-              const firstPhotoStart = photosData[indicatorId][0]?.substring(0, 50) || '';
-              console.log(`   - ${indicatorId}: ${photoCount} photo(s), ~${Math.round(firstPhotoSize / 1024)}KB base64`);
-              console.log(`     First photo starts with: ${firstPhotoStart}`);
-            });
-          } else {
-            console.log('ℹ️ No photos to upload (user did not select photos)');
-          }
           console.log('=====================================');
           console.log('');
 
@@ -998,6 +979,7 @@ export const api = {
             .filter(key => key.startsWith(`submissions_${branchId}`))
             .forEach(key => CACHE.delete(key));
 
+          // Apps Script sekarang handle photosThumbs langsung (lihat processPhotos di GAS)
           console.log(`✅ Submission added successfully`);
           return true;
         } catch (fetchError: any) {
@@ -1051,29 +1033,11 @@ export const api = {
 
   async deleteSubmissions(branchId: string, ids: string[]): Promise<boolean> {
     try {
-      console.log(`🗑️ Deleting ${ids.length} submissions via Apps Script...`);
+      console.log(`🗑️ Deleting ${ids.length} submissions...`);
 
-      if (!APPS_SCRIPT_URL) {
-        console.error('❌ Apps Script URL not configured');
-        return false;
+      for (const id of ids) {
+        await deleteRowById(SHEETS.SUBMISSIONS, id);
       }
-
-      const branchSpreadsheetId = await getBranchSpreadsheetId(branchId);
-
-      const response = await fetch(APPS_SCRIPT_URL, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'deleteSubmissions',
-          spreadsheetId: branchSpreadsheetId,
-          data: { ids }
-        })
-      });
-
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const result = await response.json();
-      if (!result.success) throw new Error(result.error || 'Failed to delete submissions');
 
       // Clear cache
       Array.from(CACHE.keys())
@@ -1095,9 +1059,10 @@ export const api = {
       const branch = branches.find(b => b.id === branchId);
       if (branch) {
         return {
-          nik: branch.nik,
-          name: branch.adminName || '',
-          lastNameChange: branch.lastNameChange || branch.createdAt
+          branchId: branch.id,
+          adminNik: branch.nik,
+          adminName: branch.adminName,
+          lastNameChange: branch.createdAt
         };
       }
       return null;
@@ -1107,33 +1072,14 @@ export const api = {
     }
   },
 
-  async updateBranchAdmin(branchId: string, admin: BranchAdmin): Promise<boolean> {
+  async updateBranchAdmin(branchId: string, adminName: string): Promise<boolean> {
     try {
-      console.log(`📝 Updating admin for branch ${branchId} via Apps Script...`);
+      console.log(`📝 Updating admin for branch ${branchId}...`);
 
-      if (!APPS_SCRIPT_URL) {
-        console.error('❌ Apps Script URL not configured');
-        return false;
-      }
-
-      const response = await fetch(APPS_SCRIPT_URL, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'updateBranchAdmin',
-          spreadsheetId: MASTER_SPREADSHEET_ID,
-          data: {
-            branchId,
-            adminName: admin.name,
-            lastNameChange: admin.lastNameChange || new Date().toISOString()
-          }
-        })
+      await updateRowById(SHEETS.BRANCHES, branchId, {
+        adminName,
+        lastNameChange: new Date().toISOString()
       });
-
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const result = await response.json();
-      if (!result.success) throw new Error(result.error || 'Failed to update branch admin');
 
       // Clear cache
       CACHE.delete('branches');

@@ -16,7 +16,7 @@
 // const SPREADSHEET_ID = import.meta.env.VITE_GOOGLE_SHEETS_SPREADSHEET_ID || '';
 
 // Option 2: Hardcode for quick testing (ACTIVE!)
-const API_KEY = 'AIzaSyB1cW57M1GVBOFGSzzw0wDkIr_d58L864c';
+const API_KEY = import.meta.env.VITE_GOOGLE_SHEETS_API_KEY || '';
 // MASTER spreadsheet: berisi registry branches + settings global.
 // Tiap branch boleh punya spreadsheet sendiri (disimpan di kolom spreadsheetId).
 export const MASTER_SPREADSHEET_ID = '1pPxEAmBzR4vq3AiXyEQ4JqMe3pT4KyenLLiosuF-aU0';

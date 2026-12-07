@@ -6,9 +6,10 @@ import { Button } from '../ui/button';
 import { Download, Calendar, User } from 'lucide-react';
 import { Input } from '../ui/input';
 import { api } from '../../utils/api';
+import { UserRole } from '../../types';
 
 interface Submission {
-  user: { nik: string; nama: string };
+  user: { nik: string; nama: string; role: UserRole };
   data: any;
   score: any;
   date: string;

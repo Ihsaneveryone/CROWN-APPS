@@ -3,9 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Progress } from '../ui/progress';
 import { Users, TrendingUp, Calendar } from 'lucide-react';
 import { api } from '../../utils/api';
+import { UserRole } from '../../types';
 
 interface Submission {
-  user: { nik: string; nama: string };
+  user: { nik: string; nama: string; role: UserRole };
   data: any;
   score: { total: number };
   date: string;

@@ -94,7 +94,7 @@ export function pruneData(data: any, type: 'indicators' | 'submissions' | 'setti
           submissions: data.submissions.map((sub: any) => ({
             id: sub.id,
             date: sub.date,
-            user: sub.user?.nik ? { nik: sub.user.nik, nama: sub.user.nama } : sub.user,
+            user: sub.user?.nik ? { nik: sub.user.nik, nama: sub.user.nama, role: sub.user.role || 'Advisor' } : sub.user,
             indicators: sub.indicators,
             notes: sub.notes,
             createdAt: sub.createdAt,

@@ -33,7 +33,6 @@ export default function SuperAdminDashboard() {
   const [newBranchAdmin, setNewBranchAdmin] = useState('');
   const [newSpreadsheetUrl, setNewSpreadsheetUrl] = useState('');
   const [newAppsScriptUrl, setNewAppsScriptUrl] = useState('');
-  const [newGdriveFolderId, setNewGdriveFolderId] = useState(''); // ✅ Google Drive folder ID
   const [creatingBranch, setCreatingBranch] = useState(false);
 
   useEffect(() => {
@@ -61,8 +60,8 @@ export default function SuperAdminDashboard() {
   };
 
   const handleCreateBranch = async () => {
-    if (!newBranchNik || !newBranchName || !newBranchAdmin || !newSpreadsheetUrl || !newAppsScriptUrl || !newGdriveFolderId) {
-      toast.error('Semua field harus diisi (NIK, Nama, Admin, Spreadsheet URL, Apps Script URL, Google Drive Folder ID)!');
+    if (!newBranchNik || !newBranchName || !newBranchAdmin || !newSpreadsheetUrl || !newAppsScriptUrl) {
+      toast.error('Semua field harus diisi (termasuk URL spreadsheet & Apps Script)!');
       return;
     }
 
@@ -75,8 +74,7 @@ export default function SuperAdminDashboard() {
         displayName: newBranchName,
         adminName: newBranchAdmin,
         spreadsheetUrl: newSpreadsheetUrl,
-        appsScriptUrl: newAppsScriptUrl,
-        gdriveFolderId: newGdriveFolderId // ✅ Pass Drive folder ID
+        appsScriptUrl: newAppsScriptUrl
       });
 
       if (result.success) {
@@ -87,7 +85,6 @@ export default function SuperAdminDashboard() {
         setNewBranchAdmin('');
         setNewSpreadsheetUrl('');
         setNewAppsScriptUrl('');
-        setNewGdriveFolderId('');
         loadBranches();
       } else {
         toast.error(result.error || 'Gagal membuat cabang baru!');
@@ -375,21 +372,9 @@ export default function SuperAdminDashboard() {
                 URL deployment Apps Script yang sudah di-deploy di spreadsheet cabang ini. Setiap cabang harus punya Apps Script sendiri untuk menghindari quota limit.
               </p>
             </div>
-            <div className="space-y-2">
-              <label htmlFor="gdrive" className="text-sm font-medium">Google Drive Folder ID (untuk simpan foto)</label>
-              <Input
-                id="gdrive"
-                placeholder="Contoh: 1a2b3c4d5e6f7g8h9i0j"
-                value={newGdriveFolderId}
-                onChange={(e) => setNewGdriveFolderId(e.target.value)}
-              />
-              <p className="text-xs text-gray-500">
-                ID folder Google Drive untuk menyimpan foto submissions cabang ini. Buat folder baru di Google Drive, klik kanan → Share → "Anyone with the link" (Viewer), lalu copy ID dari URL folder.
-              </p>
-            </div>
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
               <p className="text-xs text-blue-800">
-                <strong>ℹ️ Penting:</strong> Setiap cabang perlu 3 link: (1) Google Spreadsheet, (2) Apps Script Deployment URL, (3) Google Drive Folder ID untuk foto.
+                <strong>ℹ️ Penting:</strong> Setiap spreadsheet harus deploy Apps Script sendiri dari template yang disediakan. Ini untuk menghindari quota limit Google Apps Script.
               </p>
             </div>
             <Button

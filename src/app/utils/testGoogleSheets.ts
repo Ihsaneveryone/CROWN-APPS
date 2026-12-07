@@ -1,11 +1,15 @@
 // Test function untuk debug Google Sheets connection
 export async function testGoogleSheetsConnection() {
-  const API_KEY = 'AIzaSyB1cW57M1GVBOFGSzzw0wDkIr_d58L864c';
+  const API_KEY = import.meta.env.VITE_GOOGLE_SHEETS_API_KEY || '';
   const SPREADSHEET_ID = '1pPxEAmBzR4vq3AiXyEQ4JqMe3pT4KyenLLiosuF-aU0';
   const BASE_URL = 'https://sheets.googleapis.com/v4/spreadsheets';
 
+  if (!API_KEY) {
+    console.error('❌ VITE_GOOGLE_SHEETS_API_KEY is not configured.');
+    return false;
+  }
+
   console.log('🧪 Testing Google Sheets API Connection...');
-  console.log('API Key:', API_KEY.substring(0, 20) + '...');
   console.log('Spreadsheet ID:', SPREADSHEET_ID);
 
   try {

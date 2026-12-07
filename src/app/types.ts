@@ -11,7 +11,6 @@ export interface Branch {
   lastNameChange?: string;
   spreadsheetId?: string; // ID Google Spreadsheet per-branch (kosong = pakai master)
   appsScriptUrl?: string; // URL Apps Script deployment per-branch (untuk avoid quota limit)
-  gdriveFolderId?: string; // ✅ ID Google Drive folder untuk simpan foto branch ini
 }
 
 export interface Indicator {
@@ -46,7 +45,7 @@ export interface Submission {
   user: {
     nik: string;
     nama: string;
-    role?: UserRole; // Role user yang submit (optional - bisa undefined untuk legacy data)
+    role: UserRole; // Role user yang submit
   };
   data: IndicatorData[];
   totalScore: number;

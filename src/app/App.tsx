@@ -6,6 +6,7 @@ import { Suspense, useEffect } from 'react';
 import { DataRecovery } from './utils/dataRecovery';
 import LoadingScreen from './components/LoadingScreen';
 import { testConnection } from './utils/googleSheets';
+import { testGoogleSheetsConnection } from './utils/testGoogleSheets';
 import { startVersionMonitoring } from './utils/versionCheck';
 
 export default function App() {
