@@ -1792,13 +1792,12 @@ export default function StaffDashboard({ user, branch, onLogout, onBack }: Staff
                         {indicator.type === 'dropdown' && 'Target: Pilih opsi'}
                         {indicator.type === 'checkbox' && 'Target: Centang checkbox'}
                         {indicator.isSpecial && indicator.specialFormula && ` | ${indicator.specialFormula}`}
-                        {indicator.weight && ` | Bobot: ${indicator.weight}% (Maksimal)`}
+                        {indicator.weight && (
+                          isSalesIdIndicator(indicator)
+                            ? ' | Bobot: Target 40%, Maximal 50%'
+                            : ` | Bobot: ${indicator.weight}% (Maksimal)`
+                        )}
                       </p>
-                      {isSalesIdIndicator(indicator) && (
-                        <p className="text-xs text-blue-600">
-                          Target menghasilkan 40 poin; pencapaian di atas target meningkat hingga maksimal 50 poin.
-                        </p>
-                      )}
                     </div>
                   </div>
                 </CardHeader>
@@ -1998,10 +1997,12 @@ export default function StaffDashboard({ user, branch, onLogout, onBack }: Staff
                   <div className="flex items-center justify-between text-sm">
                     <span>Pencapaian: {score.percentage.toFixed(1)}%</span>
                     <span className="font-medium text-red-600">
-                      Point: {score.score}% dari {indicator.weight}%
+                      {isSalesIdIndicator(indicator)
+                        ? `Point: ${score.score}% (Maksimal 50%)`
+                        : `Point: ${score.score}% dari ${indicator.weight}%`}
                     </span>
                   </div>
-                  <Progress value={score.percentage} className="h-2" />
+                  <Progress value={Math.min(score.percentage, 100)} className="h-2" />
                 </CardContent>
               </Card>
             );
