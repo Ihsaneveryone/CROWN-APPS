@@ -33,6 +33,11 @@ const iconMap: Record<string, any> = {
   Users, Package, Tag, Image, Sparkles
 };
 
+const isSalesIdIndicator = (indicator: Indicator) => {
+  const normalizedId = indicator.id.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return normalizedId === 'sales' || indicator.name.trim().toLowerCase() === 'sales id';
+};
+
 export default function StaffDashboard({ user, branch, onLogout, onBack }: StaffDashboardProps) {
   // State declarations FIRST!
   const [data, setData] = useState<Record<string, IndicatorData>>({});
@@ -500,20 +505,20 @@ export default function StaffDashboard({ user, branch, onLogout, onBack }: Staff
       if (indicator.type === 'number' || indicator.type === 'number+photo') {
         const value = inputData?.value || 0;
 
-        if (indicator.isSpecial) {
+        if (isSalesIdIndicator(indicator) && indicator.targetValue && indicator.targetValue > 0) {
+          percentage = Math.min((value / indicator.targetValue) * 100, 125);
+          score = Math.min((value / indicator.targetValue) * 40, 50);
+        } else if (indicator.isSpecial) {
           // Handle special formulas
           if (indicator.id === 'proteksi') {
             score = Math.min(value * 10, indicator.weight);
             percentage = (score / indicator.weight) * 100;
           }
-        } else if (branch.id === 'A321' && indicator.id === 'sales' && indicator.targetValue) {
-          percentage = Math.min((value / indicator.targetValue) * 100, 125);
-          score = Math.min((value / indicator.targetValue) * 40, 50);
         } else if (indicator.targetValue) {
           percentage = Math.min((value / indicator.targetValue) * 100, 100);
         }
 
-        if (branch.id !== 'A321' || indicator.id !== 'sales') {
+        if (!isSalesIdIndicator(indicator)) {
           if (!indicator.isSpecial || indicator.id !== 'proteksi') {
             score = (percentage / 100) * indicator.weight;
           }
@@ -1789,6 +1794,11 @@ export default function StaffDashboard({ user, branch, onLogout, onBack }: Staff
                         {indicator.isSpecial && indicator.specialFormula && ` | ${indicator.specialFormula}`}
                         {indicator.weight && ` | Bobot: ${indicator.weight}% (Maksimal)`}
                       </p>
+                      {isSalesIdIndicator(indicator) && (
+                        <p className="text-xs text-blue-600">
+                          Target menghasilkan 40 poin; pencapaian di atas target meningkat hingga maksimal 50 poin.
+                        </p>
+                      )}
                     </div>
                   </div>
                 </CardHeader>
